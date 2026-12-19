@@ -20,7 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--min-score", type=int, default=None, help="exit 1 when the score is below this")
     r.add_argument("--fail-on-blocker", action="store_true", help="exit 1 when any blocker check is not passing")
     r.add_argument("--online", action="store_true", help="check runbook URLs over HTTP instead of in the monorepo")
-    r.add_argument("--link-base", help="prefix for evidence links instead of relative paths")
+    r.add_argument("--link-base", help="evidence link prefix (github:OWNER links each project's public repo)")
     a = ap.parse_args(argv)
 
     try:

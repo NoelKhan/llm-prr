@@ -4,7 +4,7 @@ A production-readiness review (PRR) for LLM services, graded from evidence other
 Every check links to the file or report that proves it, or says **missing**. llm-prr measures nothing
 by itself: it reads drill reports, capacity cards, SLO files, alert rules, config, code and CI.
 
-Its first review grades [llm-gateway](../llm-gateway):
+Its first review grades [llm-gateway](https://github.com/NoelKhan/llm-gateway):
 [reviews/llm-gateway/review.md](reviews/llm-gateway/review.md) (static HTML next to it).
 
 ## Why
@@ -25,7 +25,8 @@ make review                    # regrade llm-gateway into reviews/llm-gateway/
 `review` prints one line per check, the verdict and the score, and writes `review.json`, `review.md`
 and `review.html` with `--out`. Exit code 1 when below `--min-score` or, with `--fail-on-blocker`,
 when a blocker check is not passing. `--online` checks runbook URLs over HTTP instead of in the
-monorepo. `--link-base URL` makes evidence links absolute.
+monorepo. `--link-base URL` makes evidence links absolute; `--link-base github:OWNER` points each one at
+that owner's public copy of the project (the committed review uses `github:NoelKhan`).
 
 ## How it works
 

@@ -100,6 +100,10 @@ def write_outputs(review: dict, out: Path, link_base: str | None = None) -> list
     root = Path(review["root"])
 
     def link(rel: str) -> str:
+        if link_base and link_base.startswith("github:"):
+            # github:OWNER maps "<project>/<path>" to that owner's public copy of the project.
+            project, _, rest = rel.partition("/")
+            return f"https://github.com/{link_base[7:]}/{project}/blob/main/{rest}"
         if link_base:
             return link_base.rstrip("/") + "/" + rel
         return os.path.relpath(root / rel, out.resolve()).replace(os.sep, "/")

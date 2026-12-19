@@ -264,6 +264,8 @@ def test_outputs_link_every_piece_of_evidence(repo: Path) -> None:
     assert "READY WITH GAPS" in page
     _, md2, _ = write_outputs(rev, out, link_base="https://example.test/blob/main")
     assert "(https://example.test/blob/main/gd/slo/svc.yaml)" in md2.read_text()
+    _, md3, _ = write_outputs(rev, out, link_base="github:octo")
+    assert "(https://github.com/octo/gd/blob/main/slo/svc.yaml)" in md3.read_text()
 
 
 def test_cli_min_score_and_blocker_gate(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
