@@ -1,0 +1,42 @@
+# Production-readiness review: {{ r.target }}
+
+**Verdict: {{ r.verdict | upper }}**, score {{ r.score }}/100 (pass {{ r.counts.pass }}, fail {{ r.counts.fail }}, missing {{ r.counts.missing }}). Generated {{ r.generated }} by llm-prr from evidence other tools wrote; it measures nothing itself.
+
+{{ r.description }}
+
+{% if r.open_blockers %}
+Open blockers: {{ r.open_blockers | join(", ") }}.
+{% endif %}
+
+| Check | Severity | Result | Finding |
+| ----- | -------- | ------ | ------- |
+{% for c in r.checks %}
+| [{{ c.title }}](#{{ c.id }}) | {{ c.severity }} | **{{ c.status }}** | {{ c.summary | replace("|", "/") }} |
+{% endfor %}
+
+{% for c in r.checks %}
+## {{ c.title }}
+
+<a id="{{ c.id }}"></a>`{{ c.id }}` · {{ c.severity }} · **{{ c.status }}**{% if c.standard %} · {{ c.standard }}{% endif %}
+
+
+{{ c.summary }}
+
+{% if c.why %}
+_Why it matters:_ {{ c.why }}
+
+{% endif %}
+{% for n in c.notes %}
+- {{ n }}
+{% endfor %}
+{% if c.notes %}
+
+{% endif %}
+{% if c.evidence %}
+Evidence: {% for e in c.evidence %}[{{ e }}]({{ e | link }}){% if not loop.last %}, {% endif %}{% endfor %}
+
+{% else %}
+Evidence: none found.
+{% endif %}
+
+{% endfor %}

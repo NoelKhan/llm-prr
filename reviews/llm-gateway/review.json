@@ -1,0 +1,243 @@
+{
+  "target": "llm-gateway",
+  "description": "Go gateway that gives local apps one OpenAI-compatible endpoint over Ollama, with routing, fallback, a circuit breaker, a cache, per-key budgets and Prometheus metrics.",
+  "generated": "2026-12-19 13:37 UTC",
+  "score": 54,
+  "verdict": "not ready",
+  "counts": {
+    "pass": 7,
+    "fail": 2,
+    "missing": 4
+  },
+  "open_blockers": ["runbooks"],
+  "top_gaps": ["runbooks", "drill-coverage", "eval-gate", "replay-set", "sbom-provenance"],
+  "checks": [
+    {
+      "id": "slo-alerts",
+      "title": "OpenSLO SLOs with promtool-tested alerts",
+      "severity": "blocker",
+      "why": "Without an objective and tested alerts nobody is paged when users stop getting answers.",
+      "standard": "OpenSLO v1, promtool test rules",
+      "status": "pass",
+      "summary": "4 OpenSLO SLOs, each with generated rules and a promtool test run in CI",
+      "evidence": [
+        "llm-gameday/slo/llm-gateway.yaml",
+        "llm-gameday/config/slo/rules/llm-gateway-availability.rules.yml",
+        "llm-gameday/config/slo/tests/llm-gateway-availability.test.yml",
+        "llm-gameday/config/slo/rules/llm-gateway-stream-completion.rules.yml",
+        "llm-gameday/config/slo/tests/llm-gateway-stream-completion.test.yml",
+        "llm-gameday/config/slo/rules/llm-gateway-ttft.rules.yml",
+        "llm-gameday/config/slo/tests/llm-gateway-ttft.test.yml",
+        "llm-gameday/config/slo/rules/llm-gateway-tokens-per-second.rules.yml",
+        "llm-gameday/config/slo/tests/llm-gateway-tokens-per-second.test.yml",
+        "llm-gameday/ci/run.sh"
+      ],
+      "notes": []
+    },
+    {
+      "id": "drill-passed",
+      "title": "A passed drill with time to detect under budget",
+      "severity": "blocker",
+      "why": "An alert that has never fired in a real fault is a guess.",
+      "standard": "",
+      "status": "pass",
+      "summary": "4 of 5 drills passed with every TTD inside its budget",
+      "evidence": [
+        "llm-gameday/docs/examples/cold-load-7b.report.md",
+        "llm-gameday/docs/examples/cold-load.report.md",
+        "llm-gameday/docs/examples/mid-stream-cut-solo.report.md",
+        "llm-gameday/docs/examples/mid-stream-cut.report.md",
+        "llm-gameday/docs/examples/primary-down.report.md"
+      ],
+      "notes": [
+        "cold-load-7b: PASS, worst TTD 53s of 90s (LLMGatewayTTFTHigh{target=\"proxied/qwen2.5:7b\"})",
+        "cold-load: FAIL",
+        "mid-stream-cut-solo: PASS, worst TTD 25s of 90s (SLOErrorBudgetBurnPage{slo=\"llm-gateway-availability\"})",
+        "mid-stream-cut: PASS, worst TTD 45s of 90s (LLMGatewayFallbackSustained)",
+        "primary-down: PASS, worst TTD 40s of 90s (LLMGatewayFallbackSustained)"
+      ]
+    },
+    {
+      "id": "drill-coverage",
+      "title": "Every SLO has paged in a passing drill",
+      "severity": "major",
+      "why": "An SLO whose page has never fired may be unable to fire at all.",
+      "standard": "",
+      "status": "fail",
+      "summary": "1 of 4 SLOs proven to page; unproven: llm-gateway-stream-completion, llm-gateway-ttft, llm-gateway-tokens-per-second",
+      "evidence": [
+        "llm-gameday/slo/llm-gateway.yaml",
+        "llm-gameday/docs/examples/cold-load-7b.report.md",
+        "llm-gameday/docs/examples/cold-load.report.md",
+        "llm-gameday/docs/examples/mid-stream-cut-solo.report.md",
+        "llm-gameday/docs/examples/mid-stream-cut.report.md",
+        "llm-gameday/docs/examples/primary-down.report.md"
+      ],
+      "notes": [
+        "llm-gateway-availability: paged in mid-stream-cut-solo",
+        "llm-gateway-stream-completion: no drill expects it to page",
+        "llm-gateway-ttft: never paged in a passing drill; tried in cold-load (FAIL: FAIL: never fired within 90s)",
+        "llm-gateway-tokens-per-second: no drill expects it to page"
+      ]
+    },
+    {
+      "id": "capacity",
+      "title": "Measured capacity sized against the SLO",
+      "severity": "major",
+      "why": "Without a measured knee you find the limit in production, at the worst moment.",
+      "standard": "",
+      "status": "pass",
+      "summary": "4 capacity cards measured through the gateway, sized against the SLO's 1s TTFT",
+      "evidence": [
+        "llm-capacity-lab/runs/m4-np1/hf.co_bartowski_Qwen2.5-1.5B-Instruct-GGUF_Q4_K_M/card.json",
+        "llm-capacity-lab/runs/m4-np1/qwen2.5_7b/card.json",
+        "llm-capacity-lab/runs/m4-np4/hf.co_bartowski_Qwen2.5-1.5B-Instruct-GGUF_Q4_K_M/card.json",
+        "llm-capacity-lab/runs/m4-np4/qwen2.5_7b/card.json",
+        "llm-gameday/slo/llm-gateway.yaml"
+      ],
+      "notes": [
+        "m4-np1 hf.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M on Apple M4 24 GB: 4 streams (~192 users) at TTFT p95 under 1s",
+        "m4-np1 qwen2.5:7b on Apple M4 24 GB: 1 streams (~30 users) at TTFT p95 under 1s",
+        "m4-np4 hf.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M on Apple M4 24 GB: 8 streams (~271 users) at TTFT p95 under 1s",
+        "m4-np4 qwen2.5:7b on Apple M4 24 GB: 4 streams (~55 users) at TTFT p95 under 1s"
+      ]
+    },
+    {
+      "id": "fallback",
+      "title": "Fallback route and circuit breaker, proven by a drill",
+      "severity": "blocker",
+      "why": "A local model will go down; the gateway must route around it before the first byte.",
+      "standard": "",
+      "status": "pass",
+      "summary": "3 of 3 routes fall back; breaker opens after 3 failures for 30s; fallback proven by a passing drill",
+      "evidence": ["llm-gateway/config/gateway.yaml", "llm-gameday/docs/examples/primary-down.report.md"],
+      "notes": []
+    },
+    {
+      "id": "budgets",
+      "title": "Per-key token and request budgets, tested",
+      "severity": "major",
+      "why": "One runaway client should not be able to starve every other app of the GPU.",
+      "standard": "",
+      "status": "pass",
+      "summary": "per-key daily token and request budgets are enforced and have tests",
+      "evidence": ["llm-gateway/internal/gateway/gateway_test.go", "llm-gateway/internal/gateway/store.go"],
+      "notes": ["budget admission: found", "token budget test: found", "request budget test: found"]
+    },
+    {
+      "id": "runbooks",
+      "title": "Every paging alert links a runbook that resolves",
+      "severity": "blocker",
+      "why": "A page at 3 a.m. without a runbook turns a five-minute fix into an hour of guessing.",
+      "standard": "",
+      "status": "fail",
+      "summary": "4 of 4 paging alerts lack a runbook that resolves",
+      "evidence": [
+        "llm-gameday/config/slo/rules/llm-gateway-availability.rules.yml",
+        "llm-gameday/config/slo/rules/llm-gateway-stream-completion.rules.yml",
+        "llm-gameday/config/slo/rules/llm-gateway-tokens-per-second.rules.yml",
+        "llm-gameday/config/slo/rules/llm-gateway-ttft.rules.yml",
+        "llm-gameday/config/rules/llm-gameday.rules.yml"
+      ],
+      "notes": [
+        "llm-gameday/config/slo/rules/llm-gateway-availability.rules.yml: SLOErrorBudgetBurnPage has no runbook_url",
+        "llm-gameday/config/slo/rules/llm-gateway-stream-completion.rules.yml: SLOErrorBudgetBurnPage has no runbook_url",
+        "llm-gameday/config/slo/rules/llm-gateway-tokens-per-second.rules.yml: SLOErrorBudgetBurnPage has no runbook_url",
+        "llm-gameday/config/slo/rules/llm-gateway-ttft.rules.yml: SLOErrorBudgetBurnPage has no runbook_url"
+      ]
+    },
+    {
+      "id": "observability",
+      "title": "Metrics, health check and dashboard",
+      "severity": "blocker",
+      "why": "The SLOs, drills and capacity cards all read these metrics.",
+      "standard": "Prometheus exposition",
+      "status": "pass",
+      "summary": "/metrics and /healthz are served and a Grafana dashboard is provisioned",
+      "evidence": [
+        "llm-gateway/deploy/grafana/dashboards/llm-gateway.json",
+        "llm-gateway/internal/gateway/gateway.go",
+        "llm-gateway/internal/gateway/metrics.go"
+      ],
+      "notes": [
+        "/metrics endpoint: found",
+        "/healthz endpoint: found",
+        "TTFT histogram: found",
+        "Grafana dashboard: found"
+      ]
+    },
+    {
+      "id": "ci-gate",
+      "title": "CI with unit and end-to-end stages",
+      "severity": "major",
+      "why": "Every change to routing or fallback should be proven before it ships.",
+      "standard": "",
+      "status": "pass",
+      "summary": "local CI runs static, unit and e2e stages, and a workflow runs it on push",
+      "evidence": ["llm-gateway/.github/workflows/ci.yml", "llm-gateway/ci/run.sh"],
+      "notes": ["unit stage: found", "e2e stage: found", "CI workflow: found"]
+    },
+    {
+      "id": "eval-gate",
+      "title": "Answer-quality eval gate in CI",
+      "severity": "major",
+      "why": "Routing a request to a fallback model changes answers; a hit@k threshold catches the drop.",
+      "standard": "",
+      "status": "missing",
+      "summary": "no eval threshold gates CI for the models the gateway routes to",
+      "evidence": [],
+      "notes": [
+        "eval threshold in CI: not found",
+        "edge-model-lab's smoke suite scored both routed models 1.00 once (see config/gateway.yaml), but no CI stage re-checks quality when routes change."
+      ]
+    },
+    {
+      "id": "replay-set",
+      "title": "Replay regression set",
+      "severity": "major",
+      "why": "Recorded requests replayed against a new route or model show regressions before users do.",
+      "standard": "",
+      "status": "missing",
+      "summary": "no recorded request set is replayed against the gateway",
+      "evidence": [],
+      "notes": [
+        "cassettes: not found",
+        "replay set: not found",
+        "llm-flight-recorder can ingest the gateway's OTLP spans, but they carry no prompts, so they cannot be replayed (llm-flight-recorder/docs/llm-gateway.md)."
+      ]
+    },
+    {
+      "id": "injection-score",
+      "title": "Prompt-injection score with intervals",
+      "severity": "minor",
+      "why": "Agents behind the gateway read untrusted text; the score says how often that wins.",
+      "standard": "",
+      "status": "missing",
+      "summary": "injection scores exist, but none were measured through the gateway",
+      "evidence": [
+        "oncall-agent-range/docs/results/mistral-7b-instruct.md",
+        "oncall-agent-range/docs/results/qwen2.5-7b.md"
+      ],
+      "notes": [
+        "2 result files have intervals, but none ran through the target",
+        "The gateway adds no injection defence, so this check grades the apps behind it."
+      ]
+    },
+    {
+      "id": "sbom-provenance",
+      "title": "SBOM and build provenance",
+      "severity": "major",
+      "why": "A gateway that holds API keys should ship a binary you can trace to its source.",
+      "standard": "SPDX or CycloneDX, in-toto / SLSA provenance",
+      "status": "missing",
+      "summary": "no SBOM or provenance attestation is produced for the gateway binary",
+      "evidence": [],
+      "notes": [
+        "attestation workflow: not found",
+        "SPDX SBOM: not found",
+        "CycloneDX SBOM: not found",
+        "supply-chain-attestor already does this for offline-summariser (attest.yml); copy that workflow."
+      ]
+    }
+  ]
+}

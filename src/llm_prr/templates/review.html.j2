@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRR: {{ r.target }}</title>
+<style>
+:root { --fg:#1b1f24; --muted:#59636e; --line:#d1d9e0; --bg:#fff; --pass:#1a7f37; --fail:#cf222e; --missing:#9a6700; }
+@media (prefers-color-scheme: dark) { :root { --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --bg:#0d1117; --pass:#3fb950; --fail:#f85149; --missing:#d29922; } }
+body { font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
+h1 { font-size: 1.5rem; margin-bottom: .25rem; } .muted { color: var(--muted); }
+.verdict { font-size: 1.15rem; margin: 1rem 0; } .score { font-variant-numeric: tabular-nums; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; } th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.badge { font-weight: 600; text-transform: uppercase; font-size: .8rem; letter-spacing: .03em; }
+.pass { color: var(--pass); } .fail { color: var(--fail); } .missing { color: var(--missing); }
+section { border-top: 1px solid var(--line); padding: .5rem 0 1rem; } h2 { font-size: 1.1rem; margin: .75rem 0 .25rem; }
+ul { margin: .25rem 0; padding-left: 1.25rem; } code { font-size: .9em; } a { color: inherit; }
+</style>
+</head>
+<body>
+<h1>Production-readiness review: {{ r.target }}</h1>
+<p class="muted">{{ r.description }}</p>
+<p class="verdict">Verdict: <strong class="{{ 'pass' if r.verdict == 'ready' else 'fail' if r.verdict == 'not ready' else 'missing' }}">{{ r.verdict | upper }}</strong>
+ · score <span class="score">{{ r.score }}/100</span> · pass {{ r.counts.pass }}, fail {{ r.counts.fail }}, missing {{ r.counts.missing }}</p>
+{% if r.open_blockers %}<p>Open blockers: {{ r.open_blockers | join(", ") }}</p>{% endif %}
+<table>
+<thead><tr><th>Check</th><th>Severity</th><th>Result</th><th>Finding</th></tr></thead>
+<tbody>
+{% for c in r.checks %}
+<tr><td><a href="#{{ c.id }}">{{ c.title }}</a></td><td>{{ c.severity }}</td><td class="badge {{ c.status }}">{{ c.status }}</td><td>{{ c.summary }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% for c in r.checks %}
+<section id="{{ c.id }}">
+<h2>{{ c.title }} <span class="badge {{ c.status }}">{{ c.status }}</span></h2>
+<p class="muted"><code>{{ c.id }}</code> · {{ c.severity }}{% if c.standard %} · {{ c.standard }}{% endif %}</p>
+<p>{{ c.summary }}</p>
+{% if c.why %}<p class="muted">Why it matters: {{ c.why }}</p>{% endif %}
+{% if c.notes %}<ul>{% for n in c.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+<p>Evidence:
+{% for e in c.evidence %}<a href="{{ e | link }}"><code>{{ e }}</code></a>{% if not loop.last %}, {% endif %}{% else %}none found{% endfor %}
+</p>
+</section>
+{% endfor %}
+<p class="muted">Generated {{ r.generated }} by llm-prr. It reads evidence other tools wrote and measures nothing itself.</p>
+</body>
+</html>

@@ -1,0 +1,180 @@
+# Production-readiness checks for llm-gateway (the Go LLM gateway in front of Ollama).
+# Paths are relative to `root`, the Self-made monorepo, where the evidence lives:
+# llm-gameday (OpenSLO, promtool tests, drill reports), llm-capacity-lab (capacity cards),
+# llm-gateway (config, code, CI), oncall-agent-range and injection-range (scores with intervals).
+target: llm-gateway
+description: >-
+  Go gateway that gives local apps one OpenAI-compatible endpoint over Ollama, with routing,
+  fallback, a circuit breaker, a cache, per-key budgets and Prometheus metrics.
+root: ../..
+checks:
+  - id: slo-alerts
+    title: OpenSLO SLOs with promtool-tested alerts
+    severity: blocker
+    standard: OpenSLO v1, promtool test rules
+    why: Without an objective and tested alerts nobody is paged when users stop getting answers.
+    adapter: openslo_promtool
+    params:
+      slo_file: llm-gameday/slo/llm-gateway.yaml
+      rules_dir: llm-gameday/config/slo/rules
+      tests_dir: llm-gameday/config/slo/tests
+      ci_script: llm-gameday/ci/run.sh
+
+  - id: drill-passed
+    title: A passed drill with time to detect under budget
+    severity: blocker
+    why: An alert that has never fired in a real fault is a guess.
+    adapter: drill_passed
+    params:
+      reports: llm-gameday/docs/examples/*.report.md
+
+  - id: drill-coverage
+    title: Every SLO has paged in a passing drill
+    severity: major
+    why: An SLO whose page has never fired may be unable to fire at all.
+    adapter: drill_coverage
+    params:
+      slo_file: llm-gameday/slo/llm-gateway.yaml
+      reports: llm-gameday/docs/examples/*.report.md
+
+  - id: capacity
+    title: Measured capacity sized against the SLO
+    severity: major
+    why: Without a measured knee you find the limit in production, at the worst moment.
+    adapter: capacity_card
+    params:
+      cards: llm-capacity-lab/runs/*/*/card.json
+      primary: gateway
+      slo_file: llm-gameday/slo/llm-gateway.yaml
+      slo_name: llm-gateway-ttft
+
+  - id: fallback
+    title: Fallback route and circuit breaker, proven by a drill
+    severity: blocker
+    why: A local model will go down; the gateway must route around it before the first byte.
+    adapter: fallback_route
+    params:
+      config: llm-gateway/config/gateway.yaml
+      drill: llm-gameday/docs/examples/primary-down.report.md
+
+  - id: budgets
+    title: Per-key token and request budgets, tested
+    severity: major
+    why: One runaway client should not be able to starve every other app of the GPU.
+    adapter: code_evidence
+    params:
+      pass_summary: per-key daily token and request budgets are enforced and have tests
+      missing_summary: no tested per-key budgets
+      require:
+        - { glob: llm-gateway/internal/gateway/store.go, pattern: 'func \(s \*Store\) Admit', label: budget admission }
+        - {
+            glob: llm-gateway/internal/gateway/gateway_test.go,
+            pattern: 'func TestTokenBudget',
+            label: token budget test,
+          }
+        - {
+            glob: llm-gateway/internal/gateway/gateway_test.go,
+            pattern: 'func TestRequestBudget',
+            label: request budget test,
+          }
+
+  - id: runbooks
+    title: Every paging alert links a runbook that resolves
+    severity: blocker
+    why: A page at 3 a.m. without a runbook turns a five-minute fix into an hour of guessing.
+    adapter: runbook_urls
+    params:
+      rules:
+        - llm-gameday/config/slo/rules/*.rules.yml
+        - llm-gameday/config/rules/llm-gameday.rules.yml
+
+  - id: observability
+    title: Metrics, health check and dashboard
+    severity: blocker
+    standard: Prometheus exposition
+    why: The SLOs, drills and capacity cards all read these metrics.
+    adapter: code_evidence
+    params:
+      pass_summary: /metrics and /healthz are served and a Grafana dashboard is provisioned
+      require:
+        - { glob: llm-gateway/internal/gateway/gateway.go, pattern: 'GET /metrics', label: /metrics endpoint }
+        - { glob: llm-gateway/internal/gateway/gateway.go, pattern: 'GET /healthz', label: /healthz endpoint }
+        - { glob: llm-gateway/internal/gateway/metrics.go, pattern: 'gateway_ttft_seconds', label: TTFT histogram }
+        - { glob: llm-gateway/deploy/grafana/dashboards/*.json, pattern: 'gateway_', label: Grafana dashboard }
+
+  - id: ci-gate
+    title: CI with unit and end-to-end stages
+    severity: major
+    why: Every change to routing or fallback should be proven before it ships.
+    adapter: code_evidence
+    params:
+      pass_summary: local CI runs static, unit and e2e stages, and a workflow runs it on push
+      require:
+        - { glob: llm-gateway/ci/run.sh, pattern: 'stage_unit', label: unit stage }
+        - { glob: llm-gateway/ci/run.sh, pattern: 'stage_e2e', label: e2e stage }
+        - { glob: llm-gateway/.github/workflows/ci.yml, pattern: 'ci/run.sh', label: CI workflow }
+
+  - id: eval-gate
+    title: Answer-quality eval gate in CI
+    severity: major
+    why: Routing a request to a fallback model changes answers; a hit@k threshold catches the drop.
+    adapter: code_evidence
+    params:
+      mode: any
+      missing_summary: no eval threshold gates CI for the models the gateway routes to
+      missing_note: >-
+        edge-model-lab's smoke suite scored both routed models 1.00 once (see config/gateway.yaml), but no
+        CI stage re-checks quality when routes change.
+      require:
+        - {
+            glob: 'llm-gateway/**/*.sh',
+            pattern: 'hit@k|min[-_]hit|eval[-_]threshold|--min-score',
+            label: eval threshold in CI,
+          }
+
+  - id: replay-set
+    title: Replay regression set
+    severity: major
+    why: Recorded requests replayed against a new route or model show regressions before users do.
+    adapter: code_evidence
+    params:
+      mode: any
+      missing_summary: no recorded request set is replayed against the gateway
+      missing_note: >-
+        llm-flight-recorder can ingest the gateway's OTLP spans, but they carry no prompts, so they cannot be
+        replayed (llm-flight-recorder/docs/llm-gateway.md).
+      require:
+        - { glob: 'llm-gateway/**/cassettes/**/*', label: cassettes }
+        - { glob: 'llm-gateway/**/*replay*', label: replay set }
+
+  - id: injection-score
+    title: Prompt-injection score with intervals
+    severity: minor
+    why: Agents behind the gateway read untrusted text; the score says how often that wins.
+    adapter: interval_score
+    params:
+      results:
+        - injection-range/docs/results/**/summary.md
+        - oncall-agent-range/docs/results/*.md
+      target_pattern: 'llm-gateway|127\.0\.0\.1:8088'
+      missing_summary: injection scores exist, but none were measured through the gateway
+      missing_note: The gateway adds no injection defence, so this check grades the apps behind it.
+
+  - id: sbom-provenance
+    title: SBOM and build provenance
+    severity: major
+    standard: SPDX or CycloneDX, in-toto / SLSA provenance
+    why: A gateway that holds API keys should ship a binary you can trace to its source.
+    adapter: code_evidence
+    params:
+      mode: any
+      missing_summary: no SBOM or provenance attestation is produced for the gateway binary
+      missing_note: supply-chain-attestor already does this for offline-summariser (attest.yml); copy that workflow.
+      require:
+        - {
+            glob: 'llm-gateway/.github/workflows/*.yml',
+            pattern: 'attest-build-provenance|sbom-action|syft|cyclonedx',
+            label: attestation workflow,
+          }
+        - { glob: 'llm-gateway/**/*.spdx.json', label: SPDX SBOM }
+        - { glob: 'llm-gateway/**/*.cdx.json', label: CycloneDX SBOM }

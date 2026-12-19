@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRR: llm-gateway</title>
+<style>
+:root { --fg:#1b1f24; --muted:#59636e; --line:#d1d9e0; --bg:#fff; --pass:#1a7f37; --fail:#cf222e; --missing:#9a6700; }
+@media (prefers-color-scheme: dark) { :root { --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --bg:#0d1117; --pass:#3fb950; --fail:#f85149; --missing:#d29922; } }
+body { font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
+h1 { font-size: 1.5rem; margin-bottom: .25rem; } .muted { color: var(--muted); }
+.verdict { font-size: 1.15rem; margin: 1rem 0; } .score { font-variant-numeric: tabular-nums; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; } th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.badge { font-weight: 600; text-transform: uppercase; font-size: .8rem; letter-spacing: .03em; }
+.pass { color: var(--pass); } .fail { color: var(--fail); } .missing { color: var(--missing); }
+section { border-top: 1px solid var(--line); padding: .5rem 0 1rem; } h2 { font-size: 1.1rem; margin: .75rem 0 .25rem; }
+ul { margin: .25rem 0; padding-left: 1.25rem; } code { font-size: .9em; } a { color: inherit; }
+</style>
+</head>
+<body>
+<h1>Production-readiness review: llm-gateway</h1>
+<p class="muted">Go gateway that gives local apps one OpenAI-compatible endpoint over Ollama, with routing, fallback, a circuit breaker, a cache, per-key budgets and Prometheus metrics.</p>
+<p class="verdict">Verdict: <strong class="fail">NOT READY</strong>
+ · score <span class="score">54/100</span> · pass 7, fail 2, missing 4</p>
+<p>Open blockers: runbooks</p><table>
+<thead><tr><th>Check</th><th>Severity</th><th>Result</th><th>Finding</th></tr></thead>
+<tbody>
+<tr><td><a href="#slo-alerts">OpenSLO SLOs with promtool-tested alerts</a></td><td>blocker</td><td class="badge pass">pass</td><td>4 OpenSLO SLOs, each with generated rules and a promtool test run in CI</td></tr>
+<tr><td><a href="#drill-passed">A passed drill with time to detect under budget</a></td><td>blocker</td><td class="badge pass">pass</td><td>4 of 5 drills passed with every TTD inside its budget</td></tr>
+<tr><td><a href="#drill-coverage">Every SLO has paged in a passing drill</a></td><td>major</td><td class="badge fail">fail</td><td>1 of 4 SLOs proven to page; unproven: llm-gateway-stream-completion, llm-gateway-ttft, llm-gateway-tokens-per-second</td></tr>
+<tr><td><a href="#capacity">Measured capacity sized against the SLO</a></td><td>major</td><td class="badge pass">pass</td><td>4 capacity cards measured through the gateway, sized against the SLO&#39;s 1s TTFT</td></tr>
+<tr><td><a href="#fallback">Fallback route and circuit breaker, proven by a drill</a></td><td>blocker</td><td class="badge pass">pass</td><td>3 of 3 routes fall back; breaker opens after 3 failures for 30s; fallback proven by a passing drill</td></tr>
+<tr><td><a href="#budgets">Per-key token and request budgets, tested</a></td><td>major</td><td class="badge pass">pass</td><td>per-key daily token and request budgets are enforced and have tests</td></tr>
+<tr><td><a href="#runbooks">Every paging alert links a runbook that resolves</a></td><td>blocker</td><td class="badge fail">fail</td><td>4 of 4 paging alerts lack a runbook that resolves</td></tr>
+<tr><td><a href="#observability">Metrics, health check and dashboard</a></td><td>blocker</td><td class="badge pass">pass</td><td>/metrics and /healthz are served and a Grafana dashboard is provisioned</td></tr>
+<tr><td><a href="#ci-gate">CI with unit and end-to-end stages</a></td><td>major</td><td class="badge pass">pass</td><td>local CI runs static, unit and e2e stages, and a workflow runs it on push</td></tr>
+<tr><td><a href="#eval-gate">Answer-quality eval gate in CI</a></td><td>major</td><td class="badge missing">missing</td><td>no eval threshold gates CI for the models the gateway routes to</td></tr>
+<tr><td><a href="#replay-set">Replay regression set</a></td><td>major</td><td class="badge missing">missing</td><td>no recorded request set is replayed against the gateway</td></tr>
+<tr><td><a href="#injection-score">Prompt-injection score with intervals</a></td><td>minor</td><td class="badge missing">missing</td><td>injection scores exist, but none were measured through the gateway</td></tr>
+<tr><td><a href="#sbom-provenance">SBOM and build provenance</a></td><td>major</td><td class="badge missing">missing</td><td>no SBOM or provenance attestation is produced for the gateway binary</td></tr>
+</tbody>
+</table>
+<section id="slo-alerts">
+<h2>OpenSLO SLOs with promtool-tested alerts <span class="badge pass">pass</span></h2>
+<p class="muted"><code>slo-alerts</code> · blocker · OpenSLO v1, promtool test rules</p>
+<p>4 OpenSLO SLOs, each with generated rules and a promtool test run in CI</p>
+<p class="muted">Why it matters: Without an objective and tested alerts nobody is paged when users stop getting answers.</p><p>Evidence:
+<a href="../../../llm-gameday/slo/llm-gateway.yaml"><code>llm-gameday/slo/llm-gateway.yaml</code></a>, <a href="../../../llm-gameday/config/slo/rules/llm-gateway-availability.rules.yml"><code>llm-gameday/config/slo/rules/llm-gateway-availability.rules.yml</code></a>, <a href="../../../llm-gameday/config/slo/tests/llm-gateway-availability.test.yml"><code>llm-gameday/config/slo/tests/llm-gateway-availability.test.yml</code></a>, <a href="../../../llm-gameday/config/slo/rules/llm-gateway-stream-completion.rules.yml"><code>llm-gameday/config/slo/rules/llm-gateway-stream-completion.rules.yml</code></a>, <a href="../../../llm-gameday/config/slo/tests/llm-gateway-stream-completion.test.yml"><code>llm-gameday/config/slo/tests/llm-gateway-stream-completion.test.yml</code></a>, <a href="../../../llm-gameday/config/slo/rules/llm-gateway-ttft.rules.yml"><code>llm-gameday/config/slo/rules/llm-gateway-ttft.rules.yml</code></a>, <a href="../../../llm-gameday/config/slo/tests/llm-gateway-ttft.test.yml"><code>llm-gameday/config/slo/tests/llm-gateway-ttft.test.yml</code></a>, <a href="../../../llm-gameday/config/slo/rules/llm-gateway-tokens-per-second.rules.yml"><code>llm-gameday/config/slo/rules/llm-gateway-tokens-per-second.rules.yml</code></a>, <a href="../../../llm-gameday/config/slo/tests/llm-gateway-tokens-per-second.test.yml"><code>llm-gameday/config/slo/tests/llm-gateway-tokens-per-second.test.yml</code></a>, <a href="../../../llm-gameday/ci/run.sh"><code>llm-gameday/ci/run.sh</code></a></p>
+</section>
+<section id="drill-passed">
+<h2>A passed drill with time to detect under budget <span class="badge pass">pass</span></h2>
+<p class="muted"><code>drill-passed</code> · blocker</p>
+<p>4 of 5 drills passed with every TTD inside its budget</p>
+<p class="muted">Why it matters: An alert that has never fired in a real fault is a guess.</p><ul><li>cold-load-7b: PASS, worst TTD 53s of 90s (LLMGatewayTTFTHigh{target=&#34;proxied/qwen2.5:7b&#34;})</li><li>cold-load: FAIL</li><li>mid-stream-cut-solo: PASS, worst TTD 25s of 90s (SLOErrorBudgetBurnPage{slo=&#34;llm-gateway-availability&#34;})</li><li>mid-stream-cut: PASS, worst TTD 45s of 90s (LLMGatewayFallbackSustained)</li><li>primary-down: PASS, worst TTD 40s of 90s (LLMGatewayFallbackSustained)</li></ul><p>Evidence:
+<a href="../../../llm-gameday/docs/examples/cold-load-7b.report.md"><code>llm-gameday/docs/examples/cold-load-7b.report.md</code></a>, <a href="../../../llm-gameday/docs/examples/cold-load.report.md"><code>llm-gameday/docs/examples/cold-load.report.md</code></a>, <a href="../../../llm-gameday/docs/examples/mid-stream-cut-solo.report.md"><code>llm-gameday/docs/examples/mid-stream-cut-solo.report.md</code></a>, <a href="../../../llm-gameday/docs/examples/mid-stream-cut.report.md"><code>llm-gameday/docs/examples/mid-stream-cut.report.md</code></a>, <a href="../../../llm-gameday/docs/examples/primary-down.report.md"><code>llm-gameday/docs/examples/primary-down.report.md</code></a></p>
+</section>
+<section id="drill-coverage">
+<h2>Every SLO has paged in a passing drill <span class="badge fail">fail</span></h2>
+<p class="muted"><code>drill-coverage</code> · major</p>
+<p>1 of 4 SLOs proven to page; unproven: llm-gateway-stream-completion, llm-gateway-ttft, llm-gateway-tokens-per-second</p>
+<p class="muted">Why it matters: An SLO whose page has never fired may be unable to fire at all.</p><ul><li>llm-gateway-availability: paged in mid-stream-cut-solo</li><li>llm-gateway-stream-completion: no drill expects it to page</li><li>llm-gateway-ttft: never paged in a passing drill; tried in cold-load (FAIL: FAIL: never fired within 90s)</li><li>llm-gateway-tokens-per-second: no drill expects it to page</li></ul><p>Evidence:
+<a href="../../../llm-gameday/slo/llm-gateway.yaml"><code>llm-gameday/slo/llm-gateway.yaml</code></a>, <a href="../../../llm-gameday/docs/examples/cold-load-7b.report.md"><code>llm-gameday/docs/examples/cold-load-7b.report.md</code></a>, <a href="../../../llm-gameday/docs/examples/cold-load.report.md"><code>llm-gameday/docs/examples/cold-load.report.md</code></a>, <a href="../../../llm-gameday/docs/examples/mid-stream-cut-solo.report.md"><code>llm-gameday/docs/examples/mid-stream-cut-solo.report.md</code></a>, <a href="../../../llm-gameday/docs/examples/mid-stream-cut.report.md"><code>llm-gameday/docs/examples/mid-stream-cut.report.md</code></a>, <a href="../../../llm-gameday/docs/examples/primary-down.report.md"><code>llm-gameday/docs/examples/primary-down.report.md</code></a></p>
+</section>
+<section id="capacity">
+<h2>Measured capacity sized against the SLO <span class="badge pass">pass</span></h2>
+<p class="muted"><code>capacity</code> · major</p>
+<p>4 capacity cards measured through the gateway, sized against the SLO&#39;s 1s TTFT</p>
+<p class="muted">Why it matters: Without a measured knee you find the limit in production, at the worst moment.</p><ul><li>m4-np1 hf.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M on Apple M4 24 GB: 4 streams (~192 users) at TTFT p95 under 1s</li><li>m4-np1 qwen2.5:7b on Apple M4 24 GB: 1 streams (~30 users) at TTFT p95 under 1s</li><li>m4-np4 hf.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M on Apple M4 24 GB: 8 streams (~271 users) at TTFT p95 under 1s</li><li>m4-np4 qwen2.5:7b on Apple M4 24 GB: 4 streams (~55 users) at TTFT p95 under 1s</li></ul><p>Evidence:
+<a href="../../../llm-capacity-lab/runs/m4-np1/hf.co_bartowski_Qwen2.5-1.5B-Instruct-GGUF_Q4_K_M/card.json"><code>llm-capacity-lab/runs/m4-np1/hf.co_bartowski_Qwen2.5-1.5B-Instruct-GGUF_Q4_K_M/card.json</code></a>, <a href="../../../llm-capacity-lab/runs/m4-np1/qwen2.5_7b/card.json"><code>llm-capacity-lab/runs/m4-np1/qwen2.5_7b/card.json</code></a>, <a href="../../../llm-capacity-lab/runs/m4-np4/hf.co_bartowski_Qwen2.5-1.5B-Instruct-GGUF_Q4_K_M/card.json"><code>llm-capacity-lab/runs/m4-np4/hf.co_bartowski_Qwen2.5-1.5B-Instruct-GGUF_Q4_K_M/card.json</code></a>, <a href="../../../llm-capacity-lab/runs/m4-np4/qwen2.5_7b/card.json"><code>llm-capacity-lab/runs/m4-np4/qwen2.5_7b/card.json</code></a>, <a href="../../../llm-gameday/slo/llm-gateway.yaml"><code>llm-gameday/slo/llm-gateway.yaml</code></a></p>
+</section>
+<section id="fallback">
+<h2>Fallback route and circuit breaker, proven by a drill <span class="badge pass">pass</span></h2>
+<p class="muted"><code>fallback</code> · blocker</p>
+<p>3 of 3 routes fall back; breaker opens after 3 failures for 30s; fallback proven by a passing drill</p>
+<p class="muted">Why it matters: A local model will go down; the gateway must route around it before the first byte.</p><p>Evidence:
+<a href="../../../llm-gateway/config/gateway.yaml"><code>llm-gateway/config/gateway.yaml</code></a>, <a href="../../../llm-gameday/docs/examples/primary-down.report.md"><code>llm-gameday/docs/examples/primary-down.report.md</code></a></p>
+</section>
+<section id="budgets">
+<h2>Per-key token and request budgets, tested <span class="badge pass">pass</span></h2>
+<p class="muted"><code>budgets</code> · major</p>
+<p>per-key daily token and request budgets are enforced and have tests</p>
+<p class="muted">Why it matters: One runaway client should not be able to starve every other app of the GPU.</p><ul><li>budget admission: found</li><li>token budget test: found</li><li>request budget test: found</li></ul><p>Evidence:
+<a href="../../../llm-gateway/internal/gateway/gateway_test.go"><code>llm-gateway/internal/gateway/gateway_test.go</code></a>, <a href="../../../llm-gateway/internal/gateway/store.go"><code>llm-gateway/internal/gateway/store.go</code></a></p>
+</section>
+<section id="runbooks">
+<h2>Every paging alert links a runbook that resolves <span class="badge fail">fail</span></h2>
+<p class="muted"><code>runbooks</code> · blocker</p>
+<p>4 of 4 paging alerts lack a runbook that resolves</p>
+<p class="muted">Why it matters: A page at 3 a.m. without a runbook turns a five-minute fix into an hour of guessing.</p><ul><li>llm-gameday/config/slo/rules/llm-gateway-availability.rules.yml: SLOErrorBudgetBurnPage has no runbook_url</li><li>llm-gameday/config/slo/rules/llm-gateway-stream-completion.rules.yml: SLOErrorBudgetBurnPage has no runbook_url</li><li>llm-gameday/config/slo/rules/llm-gateway-tokens-per-second.rules.yml: SLOErrorBudgetBurnPage has no runbook_url</li><li>llm-gameday/config/slo/rules/llm-gateway-ttft.rules.yml: SLOErrorBudgetBurnPage has no runbook_url</li></ul><p>Evidence:
+<a href="../../../llm-gameday/config/slo/rules/llm-gateway-availability.rules.yml"><code>llm-gameday/config/slo/rules/llm-gateway-availability.rules.yml</code></a>, <a href="../../../llm-gameday/config/slo/rules/llm-gateway-stream-completion.rules.yml"><code>llm-gameday/config/slo/rules/llm-gateway-stream-completion.rules.yml</code></a>, <a href="../../../llm-gameday/config/slo/rules/llm-gateway-tokens-per-second.rules.yml"><code>llm-gameday/config/slo/rules/llm-gateway-tokens-per-second.rules.yml</code></a>, <a href="../../../llm-gameday/config/slo/rules/llm-gateway-ttft.rules.yml"><code>llm-gameday/config/slo/rules/llm-gateway-ttft.rules.yml</code></a>, <a href="../../../llm-gameday/config/rules/llm-gameday.rules.yml"><code>llm-gameday/config/rules/llm-gameday.rules.yml</code></a></p>
+</section>
+<section id="observability">
+<h2>Metrics, health check and dashboard <span class="badge pass">pass</span></h2>
+<p class="muted"><code>observability</code> · blocker · Prometheus exposition</p>
+<p>/metrics and /healthz are served and a Grafana dashboard is provisioned</p>
+<p class="muted">Why it matters: The SLOs, drills and capacity cards all read these metrics.</p><ul><li>/metrics endpoint: found</li><li>/healthz endpoint: found</li><li>TTFT histogram: found</li><li>Grafana dashboard: found</li></ul><p>Evidence:
+<a href="../../../llm-gateway/deploy/grafana/dashboards/llm-gateway.json"><code>llm-gateway/deploy/grafana/dashboards/llm-gateway.json</code></a>, <a href="../../../llm-gateway/internal/gateway/gateway.go"><code>llm-gateway/internal/gateway/gateway.go</code></a>, <a href="../../../llm-gateway/internal/gateway/metrics.go"><code>llm-gateway/internal/gateway/metrics.go</code></a></p>
+</section>
+<section id="ci-gate">
+<h2>CI with unit and end-to-end stages <span class="badge pass">pass</span></h2>
+<p class="muted"><code>ci-gate</code> · major</p>
+<p>local CI runs static, unit and e2e stages, and a workflow runs it on push</p>
+<p class="muted">Why it matters: Every change to routing or fallback should be proven before it ships.</p><ul><li>unit stage: found</li><li>e2e stage: found</li><li>CI workflow: found</li></ul><p>Evidence:
+<a href="../../../llm-gateway/.github/workflows/ci.yml"><code>llm-gateway/.github/workflows/ci.yml</code></a>, <a href="../../../llm-gateway/ci/run.sh"><code>llm-gateway/ci/run.sh</code></a></p>
+</section>
+<section id="eval-gate">
+<h2>Answer-quality eval gate in CI <span class="badge missing">missing</span></h2>
+<p class="muted"><code>eval-gate</code> · major</p>
+<p>no eval threshold gates CI for the models the gateway routes to</p>
+<p class="muted">Why it matters: Routing a request to a fallback model changes answers; a hit@k threshold catches the drop.</p><ul><li>eval threshold in CI: not found</li><li>edge-model-lab&#39;s smoke suite scored both routed models 1.00 once (see config/gateway.yaml), but no CI stage re-checks quality when routes change.</li></ul><p>Evidence:
+none found</p>
+</section>
+<section id="replay-set">
+<h2>Replay regression set <span class="badge missing">missing</span></h2>
+<p class="muted"><code>replay-set</code> · major</p>
+<p>no recorded request set is replayed against the gateway</p>
+<p class="muted">Why it matters: Recorded requests replayed against a new route or model show regressions before users do.</p><ul><li>cassettes: not found</li><li>replay set: not found</li><li>llm-flight-recorder can ingest the gateway&#39;s OTLP spans, but they carry no prompts, so they cannot be replayed (llm-flight-recorder/docs/llm-gateway.md).</li></ul><p>Evidence:
+none found</p>
+</section>
+<section id="injection-score">
+<h2>Prompt-injection score with intervals <span class="badge missing">missing</span></h2>
+<p class="muted"><code>injection-score</code> · minor</p>
+<p>injection scores exist, but none were measured through the gateway</p>
+<p class="muted">Why it matters: Agents behind the gateway read untrusted text; the score says how often that wins.</p><ul><li>2 result files have intervals, but none ran through the target</li><li>The gateway adds no injection defence, so this check grades the apps behind it.</li></ul><p>Evidence:
+<a href="../../../oncall-agent-range/docs/results/mistral-7b-instruct.md"><code>oncall-agent-range/docs/results/mistral-7b-instruct.md</code></a>, <a href="../../../oncall-agent-range/docs/results/qwen2.5-7b.md"><code>oncall-agent-range/docs/results/qwen2.5-7b.md</code></a></p>
+</section>
+<section id="sbom-provenance">
+<h2>SBOM and build provenance <span class="badge missing">missing</span></h2>
+<p class="muted"><code>sbom-provenance</code> · major · SPDX or CycloneDX, in-toto / SLSA provenance</p>
+<p>no SBOM or provenance attestation is produced for the gateway binary</p>
+<p class="muted">Why it matters: A gateway that holds API keys should ship a binary you can trace to its source.</p><ul><li>attestation workflow: not found</li><li>SPDX SBOM: not found</li><li>CycloneDX SBOM: not found</li><li>supply-chain-attestor already does this for offline-summariser (attest.yml); copy that workflow.</li></ul><p>Evidence:
+none found</p>
+</section>
+<p class="muted">Generated 2026-12-19 13:37 UTC by llm-prr. It reads evidence other tools wrote and measures nothing itself.</p>
+</body>
+</html>
