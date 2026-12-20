@@ -35,7 +35,7 @@ export PIP_CACHE_DIR="$ROOT/.data/pip-cache"
 RESULTS=()
 FAILED=0
 # The committed llm-gateway review must not score below this; raise it as gaps close.
-MIN_SCORE="${PRR_MIN_SCORE:-50}"
+MIN_SCORE="${PRR_MIN_SCORE:-85}"
 
 stage_preflight() {
   if [ ! -x "$PY" ]; then
