@@ -54,6 +54,8 @@ that owner's public copy of the project (the committed review uses `github:NoelK
   (TTD inside budget), not how they were produced.
 - Pattern checks (`code_evidence`) prove that code and tests exist, not that they are right; the
   linked tests do that.
+- `interval_score` proves that a score was measured through the target, not that the score is good. For
+  llm-gateway it is 10% [3-26] attack success with no defence, the same as without the gateway.
 - Runbook URLs are resolved inside the monorepo unless you pass `--online`.
 - The public copy contains only this folder, so the evidence stage of `ci/run.sh` skips there; the
   committed review shows the result.

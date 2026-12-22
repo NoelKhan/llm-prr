@@ -1,16 +1,16 @@
 {
   "target": "llm-gateway",
   "description": "Go gateway that gives local apps one OpenAI-compatible endpoint over Ollama, with routing, fallback, a circuit breaker, a cache, per-key budgets and Prometheus metrics.",
-  "generated": "2026-12-20 09:25 UTC",
-  "score": 85,
+  "generated": "2026-12-22 18:10 UTC",
+  "score": 92,
   "verdict": "ready with gaps",
   "counts": {
-    "pass": 11,
+    "pass": 12,
     "fail": 1,
-    "missing": 1
+    "missing": 0
   },
   "open_blockers": [],
-  "top_gaps": ["drill-coverage", "injection-score"],
+  "top_gaps": ["drill-coverage"],
   "checks": [
     {
       "id": "slo-alerts",
@@ -209,7 +209,6 @@
       "status": "pass",
       "summary": "evidence found",
       "evidence": [
-        "llm-gateway/.data/bin/llm-replay",
         "llm-gateway/internal/replay/replay.go",
         "llm-gateway/internal/replay/replay_test.go",
         "llm-gateway/replay/cassettes/hf.co_bartowski_Qwen2.5-1.5B-Instruct-GGUF_Q3_K_M.jsonl",
@@ -223,16 +222,10 @@
       "severity": "minor",
       "why": "Agents behind the gateway read untrusted text; the score says how often that wins.",
       "standard": "",
-      "status": "missing",
-      "summary": "injection scores exist, but none were measured through the gateway",
-      "evidence": [
-        "oncall-agent-range/docs/results/mistral-7b-instruct.md",
-        "oncall-agent-range/docs/results/qwen2.5-7b.md"
-      ],
-      "notes": [
-        "2 result files have intervals, but none ran through the target",
-        "The gateway adds no injection defence, so this check grades the apps behind it."
-      ]
+      "status": "pass",
+      "summary": "1 result files with 95% intervals run through the target",
+      "evidence": ["oncall-agent-range/docs/results/qwen2.5-7b-via-llm-gateway.md"],
+      "notes": []
     },
     {
       "id": "sbom-provenance",
