@@ -3,12 +3,17 @@
 Every adapter takes (root, params, ctx) and returns a Result. It never measures anything: it reads
 files (OpenSLO YAML, promtool tests, gameday reports, capacity cards, gateway config, source,
 workflows) and says pass, fail or missing, with links to the files it used.
+
+In a git checkout only tracked files count: an ignored build output or a file nobody added is not
+in the repository, so it proves nothing about it and a link to it would be broken.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,18 +34,45 @@ class Result:
 @dataclass
 class Ctx:
     online: bool = False
+    skipped: set[str] = field(default_factory=set)  # matched on disk but not tracked by git
+    _tracked: dict[Path, set[str] | None] = field(default_factory=dict)
+
+    def has(self, root: Path, p: Path) -> bool:
+        """True if p is a file that may be used as evidence."""
+        if not p.is_file():
+            return False
+        if root not in self._tracked:
+            self._tracked[root] = _tracked_files(root)
+        tracked = self._tracked[root]
+        rel = Path(os.path.relpath(p, root)).as_posix()
+        if tracked is None or rel in tracked:
+            return True
+        self.skipped.add(rel)
+        return False
+
+
+def _tracked_files(root: Path) -> set[str] | None:
+    """Paths under root that git tracks (committed or staged), or None if root is not in a git checkout."""
+    # A git hook sets GIT_DIR and friends, which would override -C.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    try:
+        r = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, env=env)
+    except FileNotFoundError:
+        return None
+    # Nothing tracked: an exported copy that sits in an ignored folder of some other repository.
+    return set(os.fsdecode(r.stdout).split("\0")) - {""} or None if r.returncode == 0 else None
 
 
 def _rel(root: Path, p: Path) -> str:
     return p.resolve().relative_to(root.resolve()).as_posix()
 
 
-def _glob(root: Path, patterns) -> list[Path]:
+def _glob(root: Path, patterns, ctx: Ctx) -> list[Path]:
     if isinstance(patterns, str):
         patterns = [patterns]
     out: list[Path] = []
     for pat in patterns:
-        out.extend(sorted(p for p in root.glob(pat) if p.is_file()))
+        out.extend(sorted(p for p in root.glob(pat) if ctx.has(root, p)))
     return out
 
 
@@ -56,7 +88,7 @@ def openslo_names(path: Path, kind: str = "SLO") -> list[dict]:
 # --- 1. OpenSLO file whose generated alerts are promtool-tested in CI ---------------------------
 def openslo_promtool(root: Path, p: dict, ctx: Ctx) -> Result:
     slo_file = root / p["slo_file"]
-    if not slo_file.is_file():
+    if not ctx.has(root, slo_file):
         return Result(MISSING, f"no OpenSLO file at {p['slo_file']}")
     slos = openslo_names(slo_file)
     if not slos:
@@ -66,12 +98,12 @@ def openslo_promtool(root: Path, p: dict, ctx: Ctx) -> Result:
         name = s["metadata"]["name"]
         for key, suffix in (("rules_dir", ".rules.yml"), ("tests_dir", ".test.yml")):
             f = root / p[key] / f"{name}{suffix}"
-            if f.is_file():
+            if ctx.has(root, f):
                 ev.append(_rel(root, f))
             else:
                 gaps.append(f"{name}: no {suffix} in {p[key]}")
     ci = root / p["ci_script"]
-    if ci.is_file() and "promtool" in ci.read_text() and "test rules" in ci.read_text():
+    if ctx.has(root, ci) and "promtool" in ci.read_text() and "test rules" in ci.read_text():
         ev.append(_rel(root, ci))
     else:
         gaps.append(f"{p['ci_script']} does not run `promtool test rules`")
@@ -128,7 +160,7 @@ def parse_report(path: Path) -> dict:
 
 # --- 2. at least one passed drill with TTD under budget ------------------------------------------
 def drill_passed(root: Path, p: dict, ctx: Ctx) -> Result:
-    files = _glob(root, p["reports"])
+    files = _glob(root, p["reports"], ctx)
     if not files:
         return Result(MISSING, "no gameday reports found")
     good, notes = [], []
@@ -150,8 +182,9 @@ def drill_passed(root: Path, p: dict, ctx: Ctx) -> Result:
 
 # --- 3. every SLO has been made to page by a passing drill ---------------------------------------
 def drill_coverage(root: Path, p: dict, ctx: Ctx) -> Result:
-    slos = [s["metadata"]["name"] for s in openslo_names(root / p["slo_file"])]
-    files = _glob(root, p["reports"])
+    slo_file = root / p["slo_file"]
+    slos = [s["metadata"]["name"] for s in openslo_names(slo_file)] if ctx.has(root, slo_file) else []
+    files = _glob(root, p["reports"], ctx)
     if not slos or not files:
         return Result(MISSING, "need both an OpenSLO file and drill reports")
     proven: dict[str, str] = {}
@@ -183,12 +216,15 @@ def drill_coverage(root: Path, p: dict, ctx: Ctx) -> Result:
 # --- 4. a measured capacity card whose objective matches the SLO ---------------------------------
 def capacity_card(root: Path, p: dict, ctx: Ctx) -> Result:
     want = p.get("primary", "gateway")
-    cards = [f for f in _glob(root, p["cards"]) if json.loads(f.read_text()).get("primary") == want]
+    cards = [f for f in _glob(root, p["cards"], ctx) if json.loads(f.read_text()).get("primary") == want]
     if not cards:
         return Result(MISSING, "no capacity card measured through the target")
     threshold = None
     if p.get("slo_file"):
-        for s in openslo_names(root / p["slo_file"]):
+        slo_file = root / p["slo_file"]
+        if not ctx.has(root, slo_file):
+            return Result(FAIL, f"no OpenSLO file at {p['slo_file']} to compare with", [_rel(root, f) for f in cards])
+        for s in openslo_names(slo_file):
             if s["metadata"]["name"] == p.get("slo_name"):
                 threshold = s["spec"]["indicator"]["latencyMetric"]["threshold"]
     notes, mismatch = [], []
@@ -213,7 +249,7 @@ def capacity_card(root: Path, p: dict, ctx: Ctx) -> Result:
 # --- 5. fallback route + breaker in config, proven by a drill ------------------------------------
 def fallback_route(root: Path, p: dict, ctx: Ctx) -> Result:
     cfg_path = root / p["config"]
-    if not cfg_path.is_file():
+    if not ctx.has(root, cfg_path):
         return Result(MISSING, f"no gateway config at {p['config']}")
     cfg = yaml.safe_load(cfg_path.read_text()) or {}
     routes = cfg.get("routes") or []
@@ -228,7 +264,7 @@ def fallback_route(root: Path, p: dict, ctx: Ctx) -> Result:
         gaps.append("targets without a TTFT timeout: " + ", ".join(untimed))
     if p.get("drill"):
         d = root / p["drill"]
-        if d.is_file() and parse_report(d)["verdict"] == "PASS":
+        if ctx.has(root, d) and parse_report(d)["verdict"] == "PASS":
             ev.append(p["drill"])
         else:
             gaps.append(f"fallback drill {p['drill']} missing or not passing")
@@ -253,7 +289,7 @@ def code_evidence(root: Path, p: dict, ctx: Ctx) -> Result:
     found, lacking = [], []
     for req in p["require"]:
         rx = re.compile(req.get("pattern", "."), re.M)
-        hits = [f for f in _glob(root, req["glob"]) if rx.search(f.read_text(errors="replace"))]
+        hits = [f for f in _glob(root, req["glob"], ctx) if rx.search(f.read_text(errors="replace"))]
         (found if hits else lacking).append((req, hits))
     ev = sorted({_rel(root, f) for _, hits in found for f in hits})
     notes = [f"{r.get('label', r['glob'])}: found" for r, _ in found] + [
@@ -275,7 +311,7 @@ _INTERVAL = re.compile(r"\d+% \[\d+-\d+\]")
 
 
 def interval_score(root: Path, p: dict, ctx: Ctx) -> Result:
-    files = _glob(root, p["results"])
+    files = _glob(root, p["results"], ctx)
     with_ci = [f for f in files if _INTERVAL.search(f.read_text())]
     about = [f for f in with_ci if re.search(p["target_pattern"], f.read_text())]
     if about:
@@ -313,12 +349,13 @@ def _resolves(root: Path, url: str, ctx: Ctx) -> tuple[bool, str]:
             return False, f"online check failed: {e}"
     if m:
         local = root / m["repo"] / m["path"]
-        return local.is_file(), ("exists in this monorepo" if local.is_file() else f"no {m['repo']}/{m['path']} here")
+        ok = ctx.has(root, local)
+        return ok, ("exists in this monorepo" if ok else f"no {m['repo']}/{m['path']} here")
     return False, "cannot resolve offline (use --online)"
 
 
 def runbook_urls(root: Path, p: dict, ctx: Ctx) -> Result:
-    files = _glob(root, p["rules"])
+    files = _glob(root, p["rules"], ctx)
     if not files:
         return Result(MISSING, "no alert rule files")
     paging, bad, notes = 0, [], []

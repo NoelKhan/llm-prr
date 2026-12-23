@@ -28,7 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, SpecError) as e:
         print(f"llm-prr: {e}", file=sys.stderr)
         return 2
-    rev = run_review(spec, a.root, Ctx(online=a.online))
+    ctx = Ctx(online=a.online)
+    rev = run_review(spec, a.root, ctx)
     icon = {"pass": "PASS", "fail": "FAIL", "missing": "MISS"}
     for c in rev["checks"]:
         print(f"{icon[c['status']]:4}  {c['severity']:7}  {c['id']:22} {c['summary']}")
@@ -37,6 +38,10 @@ def main(argv: list[str] | None = None) -> int:
         f"\n{rev['target']}: {rev['verdict'].upper()}  score {rev['score']}/100  "
         f"(pass {n['pass']}, fail {n['fail']}, missing {n['missing']})"
     )
+    if ctx.skipped:
+        n = len(ctx.skipped)
+        what = "1 matching file is" if n == 1 else f"{n} matching files are"
+        print(f"{what} not in git, so not counted: {', '.join(sorted(ctx.skipped)[:5])}", file=sys.stderr)
     if a.out:
         for p in write_outputs(rev, a.out, a.link_base):
             print(f"wrote {p}")

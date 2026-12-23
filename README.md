@@ -45,6 +45,9 @@ that owner's public copy of the project (the committed review uses `github:NoelK
   | `interval_score`   | result tables with 95% intervals that name the target                     |
   | `code_evidence`    | generic: files matching globs and patterns (budgets, metrics, CI, SBOM)   |
 
+- **Only files in git count.** Ignored build output and files nobody has added are left out, and `review`
+  names them on stderr. Stage a new report with `git add` before you grade it. Outside a git checkout every
+  file counts.
 - **Verdict:** `not ready` if any blocker is not passing; `ready with gaps` if anything else is;
   `ready` otherwise. Score = passing checks / all checks.
 - **Known limits:** an optional `limits` list in the spec is printed right under the verdict. It never

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import textwrap
 from pathlib import Path
 
@@ -290,3 +291,93 @@ def test_cli_min_score_and_blocker_gate(repo: Path, capsys: pytest.CaptureFixtur
     assert "below --min-score 50" in capsys.readouterr().err
     assert main(["review", str(spec), "--fail-on-blocker"]) == 0
     assert main(["review", str(repo / "missing.yaml")]) == 2
+
+
+# --- only files git tracks count as evidence ------------------------------------------------------
+SBOM = {"require": [{"glob": "gw/**/*.spdx.json", "label": "SPDX SBOM"}]}
+
+
+def git_init(root: Path) -> None:
+    write(root, ".gitignore", ".data/\n")
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+
+
+def test_ignored_and_untracked_files_are_not_evidence(repo: Path) -> None:
+    git_init(repo)
+    write(repo, "gw/.data/sqlite.spdx.json", "{}")  # ignored build output
+    write(repo, "gw/new.spdx.json", "{}")  # never added
+    ctx = A.Ctx()
+    r = A.code_evidence(repo, SBOM, ctx)
+    assert r.status == A.MISSING and r.evidence == []
+    assert ctx.skipped == {"gw/.data/sqlite.spdx.json", "gw/new.spdx.json"}
+    subprocess.run(["git", "-C", str(repo), "add", "gw/new.spdx.json"], check=True)
+    r = A.code_evidence(repo, SBOM, A.Ctx())
+    assert r.status == A.PASS and r.evidence == ["gw/new.spdx.json"]
+
+
+def test_named_files_must_be_tracked_too(repo: Path) -> None:
+    git_init(repo)
+    runbook = {"rules": "gd/rules/*.rules.yml"}
+    ok = "{runbook_url: https://github.com/NoelKhan/runbook/blob/main/docs/availability.md}"
+    for n in ("svc-availability", "svc-ttft"):
+        write(repo, f"gd/rules/{n}.rules.yml", RULES.format(annotations=ok))
+    fallback = {"config": "gw/config.yaml", "drill": "gd/reports/down.report.md"}
+    assert A.openslo_promtool(repo, OS_PARAMS, A.Ctx()).status == A.PASS
+    assert A.fallback_route(repo, fallback, A.Ctx()).status == A.PASS
+    assert A.runbook_urls(repo, runbook, A.Ctx()).status == A.PASS
+    # Still on disk, no longer in git
+    gone = ["gd/tests/svc-ttft.test.yml", "gd/reports/down.report.md", "runbook/docs/availability.md"]
+    subprocess.run(["git", "-C", str(repo), "rm", "-q", "--cached", *gone], check=True)
+    assert "svc-ttft: no .test.yml" in A.openslo_promtool(repo, OS_PARAMS, A.Ctx()).summary
+    assert A.fallback_route(repo, fallback, A.Ctx()).status == A.FAIL
+    assert A.runbook_urls(repo, runbook, A.Ctx()).status == A.FAIL
+    subprocess.run(["git", "-C", str(repo), "rm", "-q", "--cached", "gd/slo/svc.yaml", "gw/config.yaml"], check=True)
+    coverage = {"slo_file": "gd/slo/svc.yaml", "reports": "gd/reports/*.md"}
+    assert A.openslo_promtool(repo, OS_PARAMS, A.Ctx()).status == A.MISSING
+    assert A.drill_coverage(repo, coverage, A.Ctx()).status == A.MISSING
+    assert A.fallback_route(repo, fallback, A.Ctx()).status == A.MISSING
+    capacity = {"cards": "cap/runs/*/*/card.json", "slo_file": "gd/slo/svc.yaml", "slo_name": "svc-ttft"}
+    r = A.capacity_card(repo, capacity, A.Ctx())
+    assert r.status == A.FAIL and "no OpenSLO file" in r.summary and "gd/slo/svc.yaml" not in r.evidence
+
+
+def test_every_file_counts_outside_a_git_checkout(repo: Path) -> None:
+    write(repo, "gw/a.spdx.json", "{}")
+    assert A.code_evidence(repo, SBOM, A.Ctx()).status == A.PASS
+    # An exported copy inside some other repository: that repository tracks nothing here
+    outer = repo.parent / "outer"
+    copy = outer / "export"
+    write(copy, "gw/a.spdx.json", "{}")
+    subprocess.run(["git", "init", "-q", str(outer)], check=True)
+    assert A.code_evidence(copy, SBOM, A.Ctx()).status == A.PASS
+
+
+def test_git_hook_variables_do_not_point_at_another_repository(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    git_init(repo)
+    other = repo.parent / "other"
+    write(other, "x.txt", "x\n")
+    subprocess.run(["git", "init", "-q", str(other)], check=True)
+    subprocess.run(["git", "-C", str(other), "add", "-A"], check=True)
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(other / ".git/index"))
+    ctx = A.Ctx()
+    assert A.fallback_route(repo, {"config": "gw/config.yaml"}, ctx).status == A.PASS
+    write(repo, "gw/.data/x.spdx.json", "{}")
+    assert A.code_evidence(repo, SBOM, ctx).status == A.MISSING
+
+
+def test_cli_says_which_files_it_left_out(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    checks = """\
+    - id: sbom
+      title: SBOM
+      severity: minor
+      adapter: code_evidence
+      params: {require: [{glob: "gw/**/*.spdx.json", label: SBOM}]}
+    """
+    spec = spec_file(repo, checks)
+    git_init(repo)
+    write(repo, "gw/.data/x.spdx.json", "{}")
+    assert main(["review", str(spec)]) == 0
+    out = capsys.readouterr()
+    assert "MISS" in out.out and "1 matching file is not in git" in out.err and "gw/.data/x.spdx.json" in out.err
