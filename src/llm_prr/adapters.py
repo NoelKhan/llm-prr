@@ -280,7 +280,10 @@ def interval_score(root: Path, p: dict, ctx: Ctx) -> Result:
     about = [f for f in with_ci if re.search(p["target_pattern"], f.read_text())]
     if about:
         return Result(
-            PASS, f"{len(about)} result files with 95% intervals run through the target", [_rel(root, f) for f in about]
+            PASS,
+            f"measured through the target with 95% intervals ({len(about)} result file{'s'[: len(about) != 1]}); "
+            "this check passes at any attack rate, so read the score itself",
+            [_rel(root, f) for f in about],
         )
     note = (
         f"{len(with_ci)} result files have intervals, but none ran through the target"

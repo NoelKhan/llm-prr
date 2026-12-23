@@ -1,7 +1,7 @@
 {
   "target": "llm-gateway",
   "description": "Go gateway that gives local apps one OpenAI-compatible endpoint over Ollama, with routing, fallback, a circuit breaker, a cache, per-key budgets and Prometheus metrics.",
-  "generated": "2026-12-22 18:10 UTC",
+  "generated": "2026-12-23 00:05 UTC",
   "score": 92,
   "verdict": "ready with gaps",
   "counts": {
@@ -223,7 +223,7 @@
       "why": "Agents behind the gateway read untrusted text; the score says how often that wins.",
       "standard": "",
       "status": "pass",
-      "summary": "1 result files with 95% intervals run through the target",
+      "summary": "measured through the target with 95% intervals (1 result file); this check passes at any attack rate, so read the score itself",
       "evidence": ["oncall-agent-range/docs/results/qwen2.5-7b-via-llm-gateway.md"],
       "notes": []
     },

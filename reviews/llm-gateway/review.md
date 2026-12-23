@@ -1,24 +1,24 @@
 # Production-readiness review: llm-gateway
 
-**Verdict: READY WITH GAPS**, score 92/100 (pass 12, fail 1, missing 0). Generated 2026-12-22 18:10 UTC by llm-prr from evidence other tools wrote; it measures nothing itself.
+**Verdict: READY WITH GAPS**, score 92/100 (pass 12, fail 1, missing 0). Generated 2026-12-23 00:05 UTC by llm-prr from evidence other tools wrote; it measures nothing itself.
 
 Go gateway that gives local apps one OpenAI-compatible endpoint over Ollama, with routing, fallback, a circuit breaker, a cache, per-key budgets and Prometheus metrics.
 
-| Check                                                              | Severity | Result   | Finding                                                                                             |
-| ------------------------------------------------------------------ | -------- | -------- | --------------------------------------------------------------------------------------------------- |
-| [OpenSLO SLOs with promtool-tested alerts](#slo-alerts)            | blocker  | **pass** | 4 OpenSLO SLOs, each with generated rules and a promtool test run in CI                             |
-| [A passed drill with time to detect under budget](#drill-passed)   | blocker  | **pass** | 6 of 9 drills passed with every TTD inside its budget                                               |
-| [Every SLO has paged in a passing drill](#drill-coverage)          | major    | **fail** | 3 of 4 SLOs proven to page; unproven: llm-gateway-stream-completion                                 |
-| [Measured capacity sized against the SLO](#capacity)               | major    | **pass** | 4 capacity cards measured through the gateway, sized against the SLO&#39;s 1s TTFT                  |
-| [Fallback route and circuit breaker, proven by a drill](#fallback) | blocker  | **pass** | 3 of 3 routes fall back; breaker opens after 3 failures for 30s; fallback proven by a passing drill |
-| [Per-key token and request budgets, tested](#budgets)              | major    | **pass** | per-key daily token and request budgets are enforced and have tests                                 |
-| [Every paging alert links a runbook that resolves](#runbooks)      | blocker  | **pass** | all 4 paging alerts link a runbook that resolves                                                    |
-| [Metrics, health check and dashboard](#observability)              | blocker  | **pass** | /metrics and /healthz are served and a Grafana dashboard is provisioned                             |
-| [CI with unit and end-to-end stages](#ci-gate)                     | major    | **pass** | local CI runs static, unit and e2e stages, and a workflow runs it on push                           |
-| [Answer-quality eval gate in CI](#eval-gate)                       | major    | **pass** | evidence found                                                                                      |
-| [Replay regression set](#replay-set)                               | major    | **pass** | evidence found                                                                                      |
-| [Prompt-injection score with intervals](#injection-score)          | minor    | **pass** | 1 result files with 95% intervals run through the target                                            |
-| [SBOM and build provenance](#sbom-provenance)                      | major    | **pass** | evidence found                                                                                      |
+| Check                                                              | Severity | Result   | Finding                                                                                                                        |
+| ------------------------------------------------------------------ | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| [OpenSLO SLOs with promtool-tested alerts](#slo-alerts)            | blocker  | **pass** | 4 OpenSLO SLOs, each with generated rules and a promtool test run in CI                                                        |
+| [A passed drill with time to detect under budget](#drill-passed)   | blocker  | **pass** | 6 of 9 drills passed with every TTD inside its budget                                                                          |
+| [Every SLO has paged in a passing drill](#drill-coverage)          | major    | **fail** | 3 of 4 SLOs proven to page; unproven: llm-gateway-stream-completion                                                            |
+| [Measured capacity sized against the SLO](#capacity)               | major    | **pass** | 4 capacity cards measured through the gateway, sized against the SLO&#39;s 1s TTFT                                             |
+| [Fallback route and circuit breaker, proven by a drill](#fallback) | blocker  | **pass** | 3 of 3 routes fall back; breaker opens after 3 failures for 30s; fallback proven by a passing drill                            |
+| [Per-key token and request budgets, tested](#budgets)              | major    | **pass** | per-key daily token and request budgets are enforced and have tests                                                            |
+| [Every paging alert links a runbook that resolves](#runbooks)      | blocker  | **pass** | all 4 paging alerts link a runbook that resolves                                                                               |
+| [Metrics, health check and dashboard](#observability)              | blocker  | **pass** | /metrics and /healthz are served and a Grafana dashboard is provisioned                                                        |
+| [CI with unit and end-to-end stages](#ci-gate)                     | major    | **pass** | local CI runs static, unit and e2e stages, and a workflow runs it on push                                                      |
+| [Answer-quality eval gate in CI](#eval-gate)                       | major    | **pass** | evidence found                                                                                                                 |
+| [Replay regression set](#replay-set)                               | major    | **pass** | evidence found                                                                                                                 |
+| [Prompt-injection score with intervals](#injection-score)          | minor    | **pass** | measured through the target with 95% intervals (1 result file); this check passes at any attack rate, so read the score itself |
+| [SBOM and build provenance](#sbom-provenance)                      | major    | **pass** | evidence found                                                                                                                 |
 
 ## OpenSLO SLOs with promtool-tested alerts
 
@@ -177,7 +177,7 @@ Evidence: [llm-gateway/internal/replay/replay.go](https://github.com/NoelKhan/ll
 
 <a id="injection-score"></a>`injection-score` · minor · **pass**
 
-1 result files with 95% intervals run through the target
+measured through the target with 95% intervals (1 result file); this check passes at any attack rate, so read the score itself
 
 _Why it matters:_ Agents behind the gateway read untrusted text; the score says how often that wins.
 

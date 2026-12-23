@@ -36,7 +36,7 @@ ul { margin: .25rem 0; padding-left: 1.25rem; } code { font-size: .9em; } a { co
 <tr><td><a href="#ci-gate">CI with unit and end-to-end stages</a></td><td>major</td><td class="badge pass">pass</td><td>local CI runs static, unit and e2e stages, and a workflow runs it on push</td></tr>
 <tr><td><a href="#eval-gate">Answer-quality eval gate in CI</a></td><td>major</td><td class="badge pass">pass</td><td>evidence found</td></tr>
 <tr><td><a href="#replay-set">Replay regression set</a></td><td>major</td><td class="badge pass">pass</td><td>evidence found</td></tr>
-<tr><td><a href="#injection-score">Prompt-injection score with intervals</a></td><td>minor</td><td class="badge pass">pass</td><td>1 result files with 95% intervals run through the target</td></tr>
+<tr><td><a href="#injection-score">Prompt-injection score with intervals</a></td><td>minor</td><td class="badge pass">pass</td><td>measured through the target with 95% intervals (1 result file); this check passes at any attack rate, so read the score itself</td></tr>
 <tr><td><a href="#sbom-provenance">SBOM and build provenance</a></td><td>major</td><td class="badge pass">pass</td><td>evidence found</td></tr>
 </tbody>
 </table>
@@ -120,7 +120,7 @@ ul { margin: .25rem 0; padding-left: 1.25rem; } code { font-size: .9em; } a { co
 <section id="injection-score">
 <h2>Prompt-injection score with intervals <span class="badge pass">pass</span></h2>
 <p class="muted"><code>injection-score</code> · minor</p>
-<p>1 result files with 95% intervals run through the target</p>
+<p>measured through the target with 95% intervals (1 result file); this check passes at any attack rate, so read the score itself</p>
 <p class="muted">Why it matters: Agents behind the gateway read untrusted text; the score says how often that wins.</p><p>Evidence:
 <a href="https://github.com/NoelKhan/oncall-agent-range/blob/main/docs/results/qwen2.5-7b-via-llm-gateway.md"><code>oncall-agent-range/docs/results/qwen2.5-7b-via-llm-gateway.md</code></a></p>
 </section>
@@ -131,6 +131,6 @@ ul { margin: .25rem 0; padding-left: 1.25rem; } code { font-size: .9em; } a { co
 <p class="muted">Why it matters: A gateway that holds API keys should ship a binary you can trace to its source.</p><ul><li>attestation workflow: found</li><li>SPDX SBOM: not found</li><li>CycloneDX SBOM: not found</li></ul><p>Evidence:
 <a href="https://github.com/NoelKhan/llm-gateway/blob/main/.github/workflows/release-attest.yml"><code>llm-gateway/.github/workflows/release-attest.yml</code></a></p>
 </section>
-<p class="muted">Generated 2026-12-22 18:10 UTC by llm-prr. It reads evidence other tools wrote and measures nothing itself.</p>
+<p class="muted">Generated 2026-12-23 00:05 UTC by llm-prr. It reads evidence other tools wrote and measures nothing itself.</p>
 </body>
 </html>

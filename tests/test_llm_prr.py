@@ -181,7 +181,8 @@ def test_interval_score_needs_the_target(repo: Path) -> None:
     r = A.interval_score(repo, p, CTX)
     assert r.status == A.MISSING and "none ran through the target" in r.notes[0]
     write(repo, "range/results.md", "via llm-gateway\n| none | 81% [63-92] (22/27) |\n")
-    assert A.interval_score(repo, p, CTX).status == A.PASS
+    r = A.interval_score(repo, p, CTX)  # 81% attack success still passes, so the finding has to say so
+    assert r.status == A.PASS and "passes at any attack rate" in r.summary
 
 
 def test_runbook_urls_only_grade_paging_alerts(repo: Path) -> None:
