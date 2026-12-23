@@ -1,16 +1,16 @@
 {
   "target": "llm-gateway",
   "description": "Go gateway that gives local apps one OpenAI-compatible endpoint over Ollama, with routing, fallback, a circuit breaker, a cache, per-key budgets and Prometheus metrics.",
-  "generated": "2026-12-23 00:05 UTC",
-  "score": 92,
-  "verdict": "ready with gaps",
+  "generated": "2026-12-23 06:22 UTC",
+  "score": 100,
+  "verdict": "ready",
   "counts": {
-    "pass": 12,
-    "fail": 1,
+    "pass": 13,
+    "fail": 0,
     "missing": 0
   },
   "open_blockers": [],
-  "top_gaps": ["drill-coverage"],
+  "top_gaps": [],
   "checks": [
     {
       "id": "slo-alerts",
@@ -41,7 +41,7 @@
       "why": "An alert that has never fired in a real fault is a guess.",
       "standard": "",
       "status": "pass",
-      "summary": "6 of 9 drills passed with every TTD inside its budget",
+      "summary": "8 of 9 drills passed with every TTD inside its budget",
       "evidence": [
         "llm-gameday/docs/examples/cold-load-7b.report.md",
         "llm-gameday/docs/examples/cold-load.report.md",
@@ -56,9 +56,9 @@
       "notes": [
         "cold-load-7b: PASS, worst TTD 45s of 90s (LLMGatewayTTFTHigh{target=\"proxied/qwen2.5:7b\"})",
         "cold-load: FAIL",
-        "flaky-stream-half: FAIL",
-        "flaky-stream: FAIL",
-        "mid-stream-cut-solo: PASS, worst TTD 50s of 90s (SLOErrorBudgetBurnPage{slo=\"llm-gateway-availability\"})",
+        "flaky-stream-half: PASS, worst TTD 45s of 90s (SLOErrorBudgetBurnPage{slo=\"llm-gateway-stream-completion\"})",
+        "flaky-stream: PASS, worst TTD 60s of 90s (SLOErrorBudgetBurnPage{slo=\"llm-gateway-stream-completion\"})",
+        "mid-stream-cut-solo: PASS, worst TTD 55s of 90s (SLOErrorBudgetBurnPage{slo=\"llm-gateway-availability\"})",
         "mid-stream-cut: PASS, worst TTD 45s of 90s (LLMGatewayFallbackSustained)",
         "primary-down: PASS, worst TTD 40s of 90s (LLMGatewayFallbackSustained)",
         "slow-tokens: PASS, worst TTD 80s of 90s (SLOErrorBudgetBurnPage{slo=\"llm-gateway-tokens-per-second\"})",
@@ -71,8 +71,8 @@
       "severity": "major",
       "why": "An SLO whose page has never fired may be unable to fire at all.",
       "standard": "",
-      "status": "fail",
-      "summary": "3 of 4 SLOs proven to page; unproven: llm-gateway-stream-completion",
+      "status": "pass",
+      "summary": "all 4 SLOs paged in a passing drill",
       "evidence": [
         "llm-gameday/slo/llm-gateway.yaml",
         "llm-gameday/docs/examples/cold-load-7b.report.md",
@@ -87,7 +87,7 @@
       ],
       "notes": [
         "llm-gateway-availability: paged in mid-stream-cut-solo",
-        "llm-gateway-stream-completion: never paged in a passing drill; tried in flaky-stream-half (FAIL: FAIL: fired after 90s, budget 90s), flaky-stream (FAIL: FAIL: fired after 105s, budget 90s)",
+        "llm-gateway-stream-completion: paged in flaky-stream-half",
         "llm-gateway-ttft: paged in slow-upstream",
         "llm-gateway-tokens-per-second: paged in slow-tokens"
       ]

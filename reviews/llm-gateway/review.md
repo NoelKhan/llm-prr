@@ -1,14 +1,14 @@
 # Production-readiness review: llm-gateway
 
-**Verdict: READY WITH GAPS**, score 92/100 (pass 12, fail 1, missing 0). Generated 2026-12-23 00:05 UTC by llm-prr from evidence other tools wrote; it measures nothing itself.
+**Verdict: READY**, score 100/100 (pass 13, fail 0, missing 0). Generated 2026-12-23 06:22 UTC by llm-prr from evidence other tools wrote; it measures nothing itself.
 
 Go gateway that gives local apps one OpenAI-compatible endpoint over Ollama, with routing, fallback, a circuit breaker, a cache, per-key budgets and Prometheus metrics.
 
 | Check                                                              | Severity | Result   | Finding                                                                                                                        |
 | ------------------------------------------------------------------ | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | [OpenSLO SLOs with promtool-tested alerts](#slo-alerts)            | blocker  | **pass** | 4 OpenSLO SLOs, each with generated rules and a promtool test run in CI                                                        |
-| [A passed drill with time to detect under budget](#drill-passed)   | blocker  | **pass** | 6 of 9 drills passed with every TTD inside its budget                                                                          |
-| [Every SLO has paged in a passing drill](#drill-coverage)          | major    | **fail** | 3 of 4 SLOs proven to page; unproven: llm-gateway-stream-completion                                                            |
+| [A passed drill with time to detect under budget](#drill-passed)   | blocker  | **pass** | 8 of 9 drills passed with every TTD inside its budget                                                                          |
+| [Every SLO has paged in a passing drill](#drill-coverage)          | major    | **pass** | all 4 SLOs paged in a passing drill                                                                                            |
 | [Measured capacity sized against the SLO](#capacity)               | major    | **pass** | 4 capacity cards measured through the gateway, sized against the SLO&#39;s 1s TTFT                                             |
 | [Fallback route and circuit breaker, proven by a drill](#fallback) | blocker  | **pass** | 3 of 3 routes fall back; breaker opens after 3 failures for 30s; fallback proven by a passing drill                            |
 | [Per-key token and request budgets, tested](#budgets)              | major    | **pass** | per-key daily token and request budgets are enforced and have tests                                                            |
@@ -34,15 +34,15 @@ Evidence: [llm-gameday/slo/llm-gateway.yaml](https://github.com/NoelKhan/llm-gam
 
 <a id="drill-passed"></a>`drill-passed` · blocker · **pass**
 
-6 of 9 drills passed with every TTD inside its budget
+8 of 9 drills passed with every TTD inside its budget
 
 _Why it matters:_ An alert that has never fired in a real fault is a guess.
 
 - cold-load-7b: PASS, worst TTD 45s of 90s (LLMGatewayTTFTHigh{target=&#34;proxied/qwen2.5:7b&#34;})
 - cold-load: FAIL
-- flaky-stream-half: FAIL
-- flaky-stream: FAIL
-- mid-stream-cut-solo: PASS, worst TTD 50s of 90s (SLOErrorBudgetBurnPage{slo=&#34;llm-gateway-availability&#34;})
+- flaky-stream-half: PASS, worst TTD 45s of 90s (SLOErrorBudgetBurnPage{slo=&#34;llm-gateway-stream-completion&#34;})
+- flaky-stream: PASS, worst TTD 60s of 90s (SLOErrorBudgetBurnPage{slo=&#34;llm-gateway-stream-completion&#34;})
+- mid-stream-cut-solo: PASS, worst TTD 55s of 90s (SLOErrorBudgetBurnPage{slo=&#34;llm-gateway-availability&#34;})
 - mid-stream-cut: PASS, worst TTD 45s of 90s (LLMGatewayFallbackSustained)
 - primary-down: PASS, worst TTD 40s of 90s (LLMGatewayFallbackSustained)
 - slow-tokens: PASS, worst TTD 80s of 90s (SLOErrorBudgetBurnPage{slo=&#34;llm-gateway-tokens-per-second&#34;})
@@ -52,14 +52,14 @@ Evidence: [llm-gameday/docs/examples/cold-load-7b.report.md](https://github.com/
 
 ## Every SLO has paged in a passing drill
 
-<a id="drill-coverage"></a>`drill-coverage` · major · **fail**
+<a id="drill-coverage"></a>`drill-coverage` · major · **pass**
 
-3 of 4 SLOs proven to page; unproven: llm-gateway-stream-completion
+all 4 SLOs paged in a passing drill
 
 _Why it matters:_ An SLO whose page has never fired may be unable to fire at all.
 
 - llm-gateway-availability: paged in mid-stream-cut-solo
-- llm-gateway-stream-completion: never paged in a passing drill; tried in flaky-stream-half (FAIL: FAIL: fired after 90s, budget 90s), flaky-stream (FAIL: FAIL: fired after 105s, budget 90s)
+- llm-gateway-stream-completion: paged in flaky-stream-half
 - llm-gateway-ttft: paged in slow-upstream
 - llm-gateway-tokens-per-second: paged in slow-tokens
 
