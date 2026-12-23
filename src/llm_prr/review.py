@@ -72,6 +72,7 @@ def run_review(spec: dict, root: Path | None = None, ctx: Ctx | None = None) -> 
     return {
         "target": spec["target"],
         "description": spec.get("description", ""),
+        "limits": list(spec.get("limits") or []),
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "root": str(root),
         "score": score,

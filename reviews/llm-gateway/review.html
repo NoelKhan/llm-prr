@@ -22,7 +22,8 @@ ul { margin: .25rem 0; padding-left: 1.25rem; } code { font-size: .9em; } a { co
 <p class="muted">Go gateway that gives local apps one OpenAI-compatible endpoint over Ollama, with routing, fallback, a circuit breaker, a cache, per-key budgets and Prometheus metrics.</p>
 <p class="verdict">Verdict: <strong class="pass">READY</strong>
  · score <span class="score">100/100</span> · pass 13, fail 0, missing 0</p>
-<table>
+<p><strong>What this score does not cover:</strong></p>
+<ul><li>The stream-completion page can clear while streams are still being cut: in the flaky-stream drill it fired at 60 s, cleared at 65 s and came back at 85 s (llm-gameday README, finding 11).</li><li>The three stream drills each ran once with the current alert rules, so their times are single measurements.</li><li>injection-score passes at any attack rate. Measured attack success is 10% [3-26] with no defence and 27% [14-44] with a hardened prompt; the gateway filters nothing.</li></ul><table>
 <thead><tr><th>Check</th><th>Severity</th><th>Result</th><th>Finding</th></tr></thead>
 <tbody>
 <tr><td><a href="#slo-alerts">OpenSLO SLOs with promtool-tested alerts</a></td><td>blocker</td><td class="badge pass">pass</td><td>4 OpenSLO SLOs, each with generated rules and a promtool test run in CI</td></tr>
@@ -131,6 +132,6 @@ ul { margin: .25rem 0; padding-left: 1.25rem; } code { font-size: .9em; } a { co
 <p class="muted">Why it matters: A gateway that holds API keys should ship a binary you can trace to its source.</p><ul><li>attestation workflow: found</li><li>SPDX SBOM: not found</li><li>CycloneDX SBOM: not found</li></ul><p>Evidence:
 <a href="https://github.com/NoelKhan/llm-gateway/blob/main/.github/workflows/release-attest.yml"><code>llm-gateway/.github/workflows/release-attest.yml</code></a></p>
 </section>
-<p class="muted">Generated 2026-12-23 06:22 UTC by llm-prr. It reads evidence other tools wrote and measures nothing itself.</p>
+<p class="muted">Generated 2026-12-23 06:24 UTC by llm-prr. It reads evidence other tools wrote and measures nothing itself.</p>
 </body>
 </html>

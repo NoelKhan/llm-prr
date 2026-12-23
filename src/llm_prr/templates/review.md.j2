@@ -4,6 +4,14 @@
 
 {{ r.description }}
 
+{% if r.limits %}
+**What this score does not cover:**
+
+{% for n in r.limits %}
+- {{ n }}
+{% endfor %}
+
+{% endif %}
 {% if r.open_blockers %}
 Open blockers: {{ r.open_blockers | join(", ") }}.
 {% endif %}

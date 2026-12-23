@@ -269,6 +269,19 @@ def test_outputs_link_every_piece_of_evidence(repo: Path) -> None:
     assert "(https://github.com/octo/gd/blob/main/slo/svc.yaml)" in md3.read_text()
 
 
+def test_known_limits_sit_under_the_verdict_and_never_change_the_score(repo: Path) -> None:
+    spec = load_spec(spec_file(repo, GOOD))
+    plain = run_review(spec)
+    assert plain["limits"] == []
+    assert "What this score does not cover" not in write_outputs(plain, repo / "plain")[1].read_text()
+    noted = run_review({**spec, "limits": ["each drill ran once"]})
+    assert (noted["score"], noted["verdict"]) == (plain["score"], plain["verdict"])
+    for path in write_outputs(noted, repo / "noted")[1:]:
+        text = path.read_text()
+        first_check = text.index(noted["checks"][0]["title"])
+        assert text.index("What this score does not cover") < text.index("each drill ran once") < first_check
+
+
 def test_cli_min_score_and_blocker_gate(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     spec = spec_file(repo, GOOD)
     assert main(["review", str(spec), "--out", str(repo / "out")]) == 0

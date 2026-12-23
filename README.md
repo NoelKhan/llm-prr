@@ -47,9 +47,13 @@ that owner's public copy of the project (the committed review uses `github:NoelK
 
 - **Verdict:** `not ready` if any blocker is not passing; `ready with gaps` if anything else is;
   `ready` otherwise. Score = passing checks / all checks.
+- **Known limits:** an optional `limits` list in the spec is printed right under the verdict. It never
+  changes the score; use it to say what a passing check does not prove.
 
 ## Honest limits
 
+- 100/100 means every check passed, not that nothing is wrong. Read "What this score does not cover" at the
+  top of the review: for llm-gateway, one alert can clear while streams are still being cut.
 - It trusts its evidence. A drill report that lies passes; llm-prr checks the report's numbers
   (TTD inside budget), not how they were produced.
 - Pattern checks (`code_evidence`) prove that code and tests exist, not that they are right; the

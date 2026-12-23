@@ -22,6 +22,8 @@ ul { margin: .25rem 0; padding-left: 1.25rem; } code { font-size: .9em; } a { co
 <p class="muted">{{ r.description }}</p>
 <p class="verdict">Verdict: <strong class="{{ 'pass' if r.verdict == 'ready' else 'fail' if r.verdict == 'not ready' else 'missing' }}">{{ r.verdict | upper }}</strong>
  · score <span class="score">{{ r.score }}/100</span> · pass {{ r.counts.pass }}, fail {{ r.counts.fail }}, missing {{ r.counts.missing }}</p>
+{% if r.limits %}<p><strong>What this score does not cover:</strong></p>
+<ul>{% for n in r.limits %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
 {% if r.open_blockers %}<p>Open blockers: {{ r.open_blockers | join(", ") }}</p>{% endif %}
 <table>
 <thead><tr><th>Check</th><th>Severity</th><th>Result</th><th>Finding</th></tr></thead>

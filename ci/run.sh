@@ -66,7 +66,7 @@ stage_e2e() {
   "$PY" - "$OUT/llm-gateway/review.json" reviews/llm-gateway/review.json <<'PY' || return 1
 import json, sys
 new, old = (json.load(open(p)) for p in sys.argv[1:])
-key = lambda r: (r["verdict"], r["score"], [(c["id"], c["status"], c["summary"]) for c in r["checks"]])
+key = lambda r: (r["verdict"], r["score"], r.get("limits"), [(c["id"], c["status"], c["summary"]) for c in r["checks"]])
 if key(new) != key(old):
     sys.exit("reviews/llm-gateway is stale: run `make review` and commit it")
 print("committed review matches the evidence")

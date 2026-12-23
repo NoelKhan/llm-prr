@@ -1,8 +1,14 @@
 # Production-readiness review: llm-gateway
 
-**Verdict: READY**, score 100/100 (pass 13, fail 0, missing 0). Generated 2026-12-23 06:22 UTC by llm-prr from evidence other tools wrote; it measures nothing itself.
+**Verdict: READY**, score 100/100 (pass 13, fail 0, missing 0). Generated 2026-12-23 06:24 UTC by llm-prr from evidence other tools wrote; it measures nothing itself.
 
 Go gateway that gives local apps one OpenAI-compatible endpoint over Ollama, with routing, fallback, a circuit breaker, a cache, per-key budgets and Prometheus metrics.
+
+**What this score does not cover:**
+
+- The stream-completion page can clear while streams are still being cut: in the flaky-stream drill it fired at 60 s, cleared at 65 s and came back at 85 s (llm-gameday README, finding 11).
+- The three stream drills each ran once with the current alert rules, so their times are single measurements.
+- injection-score passes at any attack rate. Measured attack success is 10% [3-26] with no defence and 27% [14-44] with a hardened prompt; the gateway filters nothing.
 
 | Check                                                              | Severity | Result   | Finding                                                                                                                        |
 | ------------------------------------------------------------------ | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
