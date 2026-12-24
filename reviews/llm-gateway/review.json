@@ -2,11 +2,11 @@
   "target": "llm-gateway",
   "description": "Go gateway that gives local apps one OpenAI-compatible endpoint over Ollama, with routing, fallback, a circuit breaker, a cache, per-key budgets and Prometheus metrics.",
   "limits": [
-    "The stream-completion page can clear while streams are still being cut: in the flaky-stream drill it fired at 60 s, cleared at 65 s and came back at 85 s (llm-gameday README, finding 11).",
+    "The stream-completion page can still clear while streams are being cut, though less often: it flapped in the 2026-12-23 flaky-stream drill, and a 5 m hold carried it through one dip in the 2026-12-24 run. By simulation it can still flap at low traffic or near a 20% cut (llm-gameday README, finding 11).",
     "The three stream drills each ran once with the current alert rules, so their times are single measurements.",
     "injection-score passes at any attack rate. Measured attack success is 10% [3-26] with no defence and 27% [14-44] with a hardened prompt; the gateway filters nothing."
   ],
-  "generated": "2026-12-23 06:24 UTC",
+  "generated": "2026-12-24 23:10 UTC",
   "score": 100,
   "verdict": "ready",
   "counts": {
@@ -62,7 +62,7 @@
         "cold-load-7b: PASS, worst TTD 45s of 90s (LLMGatewayTTFTHigh{target=\"proxied/qwen2.5:7b\"})",
         "cold-load: FAIL",
         "flaky-stream-half: PASS, worst TTD 45s of 90s (SLOErrorBudgetBurnPage{slo=\"llm-gateway-stream-completion\"})",
-        "flaky-stream: PASS, worst TTD 60s of 90s (SLOErrorBudgetBurnPage{slo=\"llm-gateway-stream-completion\"})",
+        "flaky-stream: PASS, worst TTD 50s of 90s (SLOErrorBudgetBurnPage{slo=\"llm-gateway-stream-completion\"})",
         "mid-stream-cut-solo: PASS, worst TTD 55s of 90s (SLOErrorBudgetBurnPage{slo=\"llm-gateway-availability\"})",
         "mid-stream-cut: PASS, worst TTD 45s of 90s (LLMGatewayFallbackSustained)",
         "primary-down: PASS, worst TTD 40s of 90s (LLMGatewayFallbackSustained)",

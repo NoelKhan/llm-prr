@@ -9,8 +9,9 @@ description: >-
 # Shown under the verdict; they never change the score. Remove one when the evidence no longer needs it.
 limits:
   - >-
-    The stream-completion page can clear while streams are still being cut: in the flaky-stream drill it fired at
-    60 s, cleared at 65 s and came back at 85 s (llm-gameday README, finding 11).
+    The stream-completion page can still clear while streams are being cut, though less often: it flapped in the
+    2026-12-23 flaky-stream drill, and a 5 m hold carried it through one dip in the 2026-12-24 run. By simulation
+    it can still flap at low traffic or near a 20% cut (llm-gameday README, finding 11).
   - The three stream drills each ran once with the current alert rules, so their times are single measurements.
   - >-
     injection-score passes at any attack rate. Measured attack success is 10% [3-26] with no defence and 27% [14-44]
